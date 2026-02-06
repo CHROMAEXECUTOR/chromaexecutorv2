@@ -1,0 +1,61 @@
+name: Build Chroma
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Qt
+        uses: jurplel/install-qt-action@v2
+        with:
+          version: '6.6.2'
+          host: ${{ matrix.os }}
+          modules: qtbase, qtquickcontrols2, qml
+
+      - name: Configure CMake
+        run: |
+          mkdir build
+          cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: |
+          cd build
+          cmake --build . --config Release
+
+      - name: Package
+        run: |
+          cd build
+          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
+              mkdir chroma-dist
+              cp Release/Chromexecutor.exe chroma-dist/
+              zip -r chroma-windows.zip chroma-dist
+          elif [[ "${{ matrix.os }}" == "macos-latest" ]]; then
+              mkdir chroma-dist
+              cp Chromexecutor.app chroma-dist/
+              zip -r chroma-macos.zip chroma-dist
+          else
+              mkdir chroma-dist
+              cp Chromexecutor chroma-dist/
+              zip -r chroma-linux.zip chroma-dist
+          fi
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: chroma-${{ matrix.os }}
+          path: build/*.zip
